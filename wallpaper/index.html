@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aero Bay</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b8fe0; }
+  body { font-family: "Segoe UI", "Frutiger", "Myriad Pro", sans-serif; user-select: none; cursor: default; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* Windows 7 style glass panel for the song */
+  #card {
+    --glow: 0;
+    position: fixed; left: 0; top: 0; box-sizing: border-box;
+    min-width: 13em; max-width: 25em; padding: .62em 1.3em .72em 1.2em;
+    font-size: calc(var(--u, 1) * 16px); color: #06263f;
+    border-radius: .55em; border: 1px solid rgba(8, 40, 74, .62);
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.66) 0%, rgba(255,255,255,.30) 47%, rgba(190,230,255,.12) 48%, rgba(215,242,255,.34) 100%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.72), inset 0 -.9em 1.4em -.5em rgba(150,225,255,.65),
+      0 .35em 1.1em rgba(0,28,70,.42), 0 0 calc(1em + var(--glow) * 1.6em) rgba(150,225,255, calc(.25 + var(--glow) * .5));
+    backdrop-filter: blur(9px) saturate(1.35);
+    opacity: 0; transition: opacity .9s ease; will-change: transform, opacity;
+  }
+  #card.on { opacity: 1; }
+  #card.night { color: #f2fbff; border-color: rgba(0, 8, 24, .8);
+    background: linear-gradient(180deg, rgba(210,235,255,.34) 0%, rgba(150,200,245,.15) 47%, rgba(20,60,110,.18) 48%, rgba(90,170,230,.26) 100%); }
+  #title, #artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #title { font-size: 1.32em; font-weight: 600; line-height: 1.32; text-shadow: 0 0 .45em #fff, 0 0 .45em #fff, 0 0 .9em rgba(255,255,255,.9); }
+  #artist { font-size: .98em; line-height: 1.4; opacity: .92; text-shadow: 0 0 .5em #fff, 0 0 .5em #fff; }
+  #card.night #title, #card.night #artist { text-shadow: 0 1px 2px rgba(0,20,50,.85), 0 0 .8em rgba(60,170,255,.75); }
+  #oops { position: fixed; inset: auto 0 45% 0; text-align: center; color: #fff; font-size: 20px; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="card"><div id="title"></div><div id="artist"></div></div>
+<script src="assets.js"></script>
+<script src="shaders.js"></script>
+<script src="audio.js"></script>
+<script src="aero.js"></script>
+</body>
+</html>

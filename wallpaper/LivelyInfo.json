@@ -1,0 +1,21 @@
+{
+  "AppVersion": "2.2.1.0",
+  "Title": "Aero Bay",
+  "Thumbnail": "thumbnail.jpg",
+  "Preview": "preview.gif",
+  "Desc": "A living Frutiger Aero scene. The skyline is your equaliser, the water is the waveform, and the album cover floats in a glass orb. Turns to sunset and night with your clock.",
+  "Author": "",
+  "License": "Personal use",
+  "Contact": "",
+  "Type": 1,
+  "FileName": "index.html",
+  "Arguments": "--audio --system-nowplaying --pause-event true",
+  "IsAbsolutePath": false,
+  "Id": null,
+  "Tags": [
+    "audio",
+    "music",
+    "frutiger aero"
+  ],
+  "Version": 0
+}

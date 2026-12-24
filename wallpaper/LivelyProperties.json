@@ -1,0 +1,101 @@
+{
+  "lblScene": {
+    "type": "label",
+    "value": "Scene"
+  },
+  "timeOfDay": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "Time of day",
+    "items": [
+      "Follow my clock",
+      "Always day",
+      "Always sunset",
+      "Always night"
+    ]
+  },
+  "creatures": {
+    "type": "checkbox",
+    "value": true,
+    "text": "Gulls, butterflies and fish"
+  },
+  "parallax": {
+    "type": "checkbox",
+    "value": true,
+    "text": "Scene follows the mouse"
+  },
+  "lblMusic": {
+    "type": "label",
+    "value": "Music"
+  },
+  "sensitivity": {
+    "type": "slider",
+    "value": 100,
+    "min": 30,
+    "max": 200,
+    "tick": 17,
+    "step": 10,
+    "text": "Music sensitivity (%)"
+  },
+  "city": {
+    "type": "slider",
+    "value": 100,
+    "min": 0,
+    "max": 150,
+    "tick": 15,
+    "step": 10,
+    "text": "Skyline movement (%)"
+  },
+  "waves": {
+    "type": "slider",
+    "value": 100,
+    "min": 0,
+    "max": 200,
+    "tick": 20,
+    "step": 10,
+    "text": "Wave height (%)"
+  },
+  "bubbles": {
+    "type": "slider",
+    "value": 100,
+    "min": 0,
+    "max": 200,
+    "tick": 20,
+    "step": 10,
+    "text": "Bubbles (%)"
+  },
+  "halo": {
+    "type": "checkbox",
+    "value": true,
+    "text": "Light ring around the album"
+  },
+  "songCard": {
+    "type": "checkbox",
+    "value": true,
+    "text": "Show song title and artist"
+  },
+  "lblPerf": {
+    "type": "label",
+    "value": "Performance"
+  },
+  "quality": {
+    "type": "dropdown",
+    "value": 2,
+    "text": "Sharpness",
+    "items": [
+      "Low (half)",
+      "Medium",
+      "Full"
+    ]
+  },
+  "fps": {
+    "type": "dropdown",
+    "value": 2,
+    "text": "Frame rate",
+    "items": [
+      "30 fps",
+      "60 fps",
+      "Match my monitor"
+    ]
+  }
+}
