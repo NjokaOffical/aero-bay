@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SRC = path.join(path.dirname(ROOT), 'frutigaero');
-const OUT = path.join(ROOT, 'build', 'cut');
+const OUT = path.join(ROOT, 'cutouts');
 const only = new Set(process.argv.slice(2));
 
 function load(file, x, y, w, h) {

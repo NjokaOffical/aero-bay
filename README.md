@@ -19,10 +19,11 @@ It follows your clock: day, sunset, then a moonlit night with northern lights an
 
 ## Install
 
-1. Download this repository (**Code > Download ZIP**) and unzip it.
-2. In Lively, click **+** (Add Wallpaper), then **Browse**, and pick `wallpaper/index.html`.
+1. Get [Lively Wallpaper](https://www.rocksdanister.com/lively/) (free).
+2. Download **[aero-bay.zip](https://github.com/NjokaOffical/aero-bay/raw/main/aero-bay.zip)**. Do not unzip it.
+3. Drag the zip onto Lively's window, then click Aero Bay in your library.
 
-Lively reads the audio and song info settings from `LivelyInfo.json`.
+Play some music. That is it.
 
 ## Settings
 
@@ -45,9 +46,18 @@ Plain WebGL2 and JavaScript, no libraries, nothing loaded from the internet.
 - `wallpaper/aero.js`: the scene, the water simulation, the creatures and the Lively hooks
 - `wallpaper/shaders.js`: all shaders
 - `wallpaper/audio.js`: turns Lively's 128-value spectrum into levelled bands, kicks and hats
-- `wallpaper/assets.js`: the textures, generated
-- `tools/cut.mjs` and `tools/pack.py`: cut the pieces out of the source pictures and pack them (needs Node, ffmpeg and Python with Pillow)
+- `wallpaper/assets.js`: the textures, generated from `cutouts/`
+- `cutouts/`: every piece of the scene as a transparent PNG
+
+To change a piece, edit its PNG and rebuild (needs Python with Pillow):
+
+```
+python tools/pack.py
+python tools/zip.py
+```
+
+`tools/cut.mjs` is the script that cut the pieces out of the source pictures. You only need it to cut them again.
 
 ## About the pictures
 
-The clouds, towers, tree, grass, flowers, animals and water edge are cut out of Frutiger Aero pictures collected online. Their original owners are unknown, so the pictures themselves are not included, and the cutouts are for personal use only. The world map, sky, globe, orb, bubbles, water body and all lighting are made in code.
+The clouds, towers, tree, grass, flowers, animals and water edge are cut out of Frutiger Aero pictures from an online archive. I did not make those pictures and do not know who owns each one. If one is yours and you want it credited or removed, open an issue. The world map, sky, globe, orb, bubbles and all lighting are made in code.

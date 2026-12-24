@@ -1,7 +1,7 @@
 # Packs cutouts into textures and writes wallpaper/assets.js (images inlined, so WebGL can read them from any origin)
 import os,glob,json,base64,io,random
 from PIL import Image,ImageDraw,ImageFilter
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));C=R+'/build/cut/';O=R+'/build/'
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));C=R+'/cutouts/';O=R+'/build/';os.makedirs(O,exist_ok=True)
 strips=['tree','treeline','hill','bank','lip','body']
 names=[os.path.basename(f)[:-4] for f in glob.glob(C+'*.png')];names=[n for n in names if n not in strips]
 ims={n:Image.open(C+n+'.png').convert('RGBA') for n in names}
