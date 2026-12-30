@@ -224,12 +224,44 @@ void main(){ float r=length(q); float al=1.-smoothstep(1.-2.2/a.z,1.,r); if(al<=
   c+=smoothstep(.93,.985,r)*lite*.30*(film*.5+.5);
   al*=b.z; o=vec4(c*al,al); }`];
 
-  S.bright = [QUADV, `in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform float uThr; void main(){ vec3 c=texture(uTex,vec2(uv.x,1.-uv.y)).rgb; float l=max(c.r,max(c.g,c.b))*.4+dot(c,vec3(.2)); o=vec4(c*smoothstep(uThr,uThr+.22,l),1); }`];
+  // Jagged spectrum lines that stand behind the skyline. Pure light at night; by day they get a solid body, since light alone vanishes on a bright sky. Three layers, each a real polyline with sharp corners.
+  S.lines = [QUADV, `
+in vec2 p; out vec4 o; uniform vec4 uRect; uniform float uL[72]; uniform float uOn; uniform vec3 uTint;
+float cov; float hh(int i,int k){ int n=clamp(i,0,71); float v=max(uL[n],.55*max(uL[max(n-1,0)],uL[min(n+1,71)])); if(k>0) v=mix(v,uL[clamp(n+(k==1?3:-4),0,71)],.6); bool up=((n+k)&1)==0; return up?.05+v*(.78+.22*h11(float(n)+float(k)*9.)):-.03-v*.42; } /* teeth: up, down, up, down */
+float seg(vec2 q,vec2 a,vec2 b){ vec2 d=b-a; return length(q-a-d*clamp(dot(q-a,d)/dot(d,d),0.,1.)); }
+void main(){ float base=uRect.y+uRect.w*.64, st=W/71., f=p.x/st; int c=int(floor(f)); vec3 col=vec3(0), body=vec3(0); float u=p.x/W, solid=1.-uTod.z; cov=0.;
+  vec3 hue=mix(mix(vec3(.10,.95,1.),vec3(.45,.45,1.),smoothstep(.12,.5,u)),vec3(1.,.28,.78),smoothstep(.48,.92,u)); hue=mix(hue,uTint,.22);
+  for(int k=0;k<3;k++){ float amp=(k==0?250.:k==1?190.:130.), lift=float(k)*-12., d=1e4; float sh=float(k)*st*.33;
+    float g=(p.x-sh)/st; int i0=int(floor(g)); for(int i=i0-1;i<=i0+1;i++){ vec2 a=vec2(float(i)*st+sh,base-lift-hh(i,k)*amp), b=vec2(float(i+1)*st+sh,base-lift-hh(i+1,k)*amp); d=min(d,seg(p,a,b)); }
+    float w=k==0?1.5:1.1, line=1.-smoothstep(w-.6,w+.9,d), glow=exp(-d/5.5)*.42+exp(-d/24.)*.17; vec3 h=k==0?hue:k==1?hue.brg*.5+hue*.5:hue*vec3(.55,.7,1.);
+    float s=k==0?1.:k==1?.62:.45; col+=(mix(h,vec3(1),.40)*line+h*glow)*s;
+    if(solid>.01){ float a=clamp(line+exp(-d/4.5)*.62+exp(-d/16.)*.16,0.,1.)*(k==0?1.:k==1?.7:.5); vec3 deep=mix(h*h*vec3(.30,.42,.95),vec3(1),line*.94); body=body*(1.-a)+deep*a; cov=cov*(1.-a)+a; }
+    float y0=base-lift-mix(hh(i0,k),hh(i0+1,k),fract(g))*amp; if(k==0) col+=hue*step(y0,p.y)*.07*smoothstep(base+110.,base-60.,p.y); }
+  float ed=smoothstep(0.,.05,u)*smoothstep(1.,.95,u); o=vec4(mix(col,body,solid),cov*solid)*uOn*ed; }`];
+
+  // ---- light: everything below runs on the finished picture ----
+  // Bright parts of the scene. Near-white areas get extra energy, so the glow has real highlights to spread.
+  S.bright = [QUADV, `in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform vec3 uKnee; /* start, softness, highlight boost */
+void main(){ vec3 c=texture(uTex,vec2(uv.x,1.-uv.y)).rgb; float l=max(c.r,max(c.g,c.b))*.45+dot(c,vec3(.183)); float k=smoothstep(uKnee.x,uKnee.x+uKnee.y,l); o=vec4(c*k*(1.+uKnee.z*pow(l,8.)),1); }`];
+  // 13-tap downsample: no shimmer when small lights move.
+  S.down = [QUADV, `in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform vec2 uPx;
+void main(){ vec2 t=vec2(uv.x,1.-uv.y); vec3 s=vec3(0); for(int y=-1;y<=1;y+=2) for(int x=-1;x<=1;x+=2){ vec2 d=vec2(x,y); s+=texture(uTex,t+d*uPx).rgb*.125; s+=texture(uTex,t+d*uPx*2.).rgb*.03125; s+=texture(uTex,t+vec2(float(x)*2.,0)*uPx*float(y==1)).rgb*.0625+texture(uTex,t+vec2(0,float(y)*2.)*uPx*float(x==1)).rgb*.0625; } o=vec4(s,1); }`];
+  // Tent upsample, added onto the next larger level.
+  S.up = [QUADV, `in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform vec2 uPx; uniform float uMul;
+void main(){ vec2 t=vec2(uv.x,1.-uv.y); vec3 s=texture(uTex,t).rgb*.25; for(int i=-1;i<=1;i+=2){ float f=float(i); s+=(texture(uTex,t+vec2(f,0)*uPx).rgb+texture(uTex,t+vec2(0,f)*uPx).rgb)*.125; s+=(texture(uTex,t+vec2(f,f)*uPx).rgb+texture(uTex,t+vec2(f,-f)*uPx).rgb)*.0625; } o=vec4(s*uMul,1); }`];
+  S.copy = [QUADV, `in vec2 uv; out vec4 o; uniform sampler2D uTex; void main(){ o=vec4(texture(uTex,vec2(uv.x,1.-uv.y)).rgb,1); }`];
   S.blur = [QUADV, `in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform vec2 uDir; void main(){ vec2 t=vec2(uv.x,1.-uv.y); vec3 c=texture(uTex,t).rgb*.227; c+=(texture(uTex,t+uDir*1.385).rgb+texture(uTex,t-uDir*1.385).rgb)*.316; c+=(texture(uTex,t+uDir*3.23).rgb+texture(uTex,t-uDir*3.23).rgb)*.0703; o=vec4(c,1); }`];
+  // Light shafts: smear the brightness around the sun or moon outwards. Towers, leaves and clouds in the way cast the gaps.
+  S.rays = [QUADV, `in vec2 uv; in vec2 p; out vec4 o; uniform sampler2D uTex; uniform vec3 uRay; /* reach, first pass, light radius */
+void main(){ vec2 sv=uSun/vec2(W,1080.), d=(sv-uv)*uRay.x/16.; float j=uRay.y>.5?h21(p)*.9:.5; vec3 s=vec3(0); float w=0.,k=1.; vec2 q=uv+d*j;
+  for(int i=0;i<16;i++){ vec3 c=texture(uTex,vec2(q.x,1.-q.y)).rgb; if(uRay.y>.5){ float r=length((q-sv)*vec2(W,1080.)); c*=exp(-r*r/(uRay.z*uRay.z)); } s+=c*k; w+=k; k*=uRay.y>.5?.965:1.; q+=d; } o=vec4(s/w,1); }`];
   S.final = [QUADV, `
-in vec2 uv; in vec2 p; out vec4 o; uniform sampler2D uTex,uBloom; uniform float uAmt;
-void main(){ vec2 t=vec2(uv.x,1.-uv.y); vec3 c=texture(uTex,t).rgb; vec3 b=texture(uBloom,t).rgb; c=1.-(1.-min(c,1.))*(1.-min(b*uAmt,1.));
-  float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.10); vec2 v=uv-.5; c*=1.-dot(v,v)*mix(.16,.45,uTod.z); c+=(h21(p+fract(T))-.5)/255.; o=vec4(c,1); }`];
+in vec2 uv; in vec2 p; out vec4 o; uniform sampler2D uTex,uBloom,uSoft,uShaft; uniform vec4 uFx; /* glow, soft focus, warmth, contrast */ uniform vec3 uShaftTint;
+void main(){ vec2 t=vec2(uv.x,1.-uv.y); vec3 c=min(texture(uTex,t).rgb,1.), soft=texture(uSoft,t).rgb, b=texture(uBloom,t).rgb*uFx.x, r=texture(uShaft,t).rgb*uShaftTint;
+  c=mix(c,soft,uFx.y*.42); c=mix(c,c*c*(3.-2.*c),uFx.w); float sd=length((uv-uSun/vec2(W,1080.))*vec2(W,1080.)), near=exp(-sd*sd/(1500.*1500.))*uFx.z*(1.-.62*smoothstep(760.,880.,p.y)); /* golden light spreads from the sun */
+  c=mix(c,dot(c,vec3(.32,.52,.16))*vec3(1.32,1.10,.50),near*.66); c*=mix(vec3(1),vec3(1.09,1.,.85),uFx.z); vec3 warm=mix(vec3(1),vec3(1.20,.95,.42),uFx.z*.55+near*.45); b*=warm;
+  c=1.-(1.-min(c,1.))*exp(-(b+r)); c=mix(c,vec3(1),pow(clamp(min(c.r,c.g),0.,1.),16.)*.92*uFx.z); /* the hottest parts burn out to white */
+  c=mix(c,pow(c,vec3(1.32)),uFx.w*1.6); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.10+uFx.w*.55); vec2 v=uv-.5; c*=1.-dot(v,v)*mix(.16,.45,uTod.z)*(1.-uFx.y*.6); c+=(h21(p+fract(T))-.5)/255.; o=vec4(c,1); }`];
 
   return { HEAD, S };
 })();

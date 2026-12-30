@@ -24,6 +24,28 @@
     "value": true,
     "text": "Scene follows the mouse"
   },
+  "lblLight": {
+    "type": "label",
+    "value": "Light"
+  },
+  "bloom": {
+    "type": "slider",
+    "value": 35,
+    "min": 0,
+    "max": 100,
+    "tick": 20,
+    "step": 5,
+    "text": "Bloom (%), 100 is the full dreamy glow"
+  },
+  "rays": {
+    "type": "slider",
+    "value": 40,
+    "min": 0,
+    "max": 100,
+    "tick": 20,
+    "step": 5,
+    "text": "Light rays from the sun and moon (%)"
+  },
   "lblMusic": {
     "type": "label",
     "value": "Music"
@@ -69,10 +91,35 @@
     "value": true,
     "text": "Light ring around the album"
   },
+  "linesWhen": {
+    "type": "dropdown",
+    "value": 1,
+    "text": "Equalizer lines behind the city",
+    "items": [
+      "Off",
+      "At night",
+      "At sunset and night",
+      "Always"
+    ]
+  },
+  "linesOpacity": {
+    "type": "slider",
+    "value": 100,
+    "min": 0,
+    "max": 100,
+    "tick": 20,
+    "step": 5,
+    "text": "Equalizer lines opacity (%)"
+  },
   "songCard": {
     "type": "checkbox",
     "value": true,
     "text": "Show song title and artist"
+  },
+  "predict": {
+    "type": "checkbox",
+    "value": true,
+    "text": "Predict steady beats (hides Lively's sound delay)"
   },
   "lblPerf": {
     "type": "label",

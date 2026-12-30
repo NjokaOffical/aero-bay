@@ -8,7 +8,8 @@
   if (!gl) { document.body.insertAdjacentHTML('beforeend', '<div id="oops">This wallpaper needs WebGL 2.</div>'); return; }
 
   // ------------------------------------------------------------------ settings
-  const opt = { time: 0, scale: 1, fps: 0, bubbles: 1, creatures: true, card: true, parallax: true, halo: true, city: 1, waves: 1 };
+  const opt = { time: 0, scale: 1, fps: 0, bubbles: 1, creatures: true, card: true, parallax: true, halo: true, city: 1, waves: 1, bloom: .35, rays: .4, lines: 1, lineOp: 1 };
+  if (Q.has('bloom')) opt.bloom = clamp(+Q.get('bloom') / 100, 0, 1); if (Q.has('rays')) opt.rays = clamp(+Q.get('rays') / 100, 0, 1);
   const TIMES = ['auto', 'day', 'dusk', 'night'];
   if (Q.has('tod')) opt.time = Math.max(0, TIMES.indexOf(Q.get('tod')));
 
@@ -40,13 +41,14 @@
 
   // ------------------------------------------------------------------ view and render targets
   let W = 1920, T = 0, U = 1; const rt = {};
-  const target = (w, h) => { const t = tex(); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
+  const HDR = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float') ? gl.RGBA16F : gl.RGBA8; // wide glows band in 8 bits
+  const target = (w, h, f16) => { w = Math.max(1, w | 0); h = Math.max(1, h | 0); const t = tex(); gl.texStorage2D(gl.TEXTURE_2D, 1, f16 ? HDR : gl.RGBA8, w, h); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
   function resize() {
     const d = window.devicePixelRatio || 1, w = Math.max(2, Math.round(innerWidth * d * opt.scale)), h = Math.max(2, Math.round(innerHeight * d * opt.scale));
     if (rt.a && cv.width === w && cv.height === h) return;
     cv.width = w; cv.height = h; W = 1080 * w / h; U = innerHeight / 1080;
-    for (const k of Object.keys(rt)) { gl.deleteTexture(rt[k].t); gl.deleteFramebuffer(rt[k].f); }
-    rt.a = target(w, h); rt.b = target(w, h); rt.g1 = target(w >> 2 || 1, h >> 2 || 1); rt.g2 = target(w >> 2 || 1, h >> 2 || 1);
+    for (const r of Object.values(rt).flat()) { gl.deleteTexture(r.t); gl.deleteFramebuffer(r.f); }
+    rt.a = target(w, h); rt.b = target(w, h); rt.g1 = target(w / 2, h / 2); rt.g2 = target(w / 2, h / 2); rt.r1 = target(w / 4, h / 4, 1); rt.r2 = target(w / 4, h / 4, 1); rt.m = [1, 2, 3, 4, 5, 6, 7].map(i => target(w / 2 ** i, h / 2 ** i, 1));
     layout();
   }
   const into = r => { gl.bindFramebuffer(gl.FRAMEBUFFER, r ? r.f : null); gl.viewport(0, 0, r ? r.w : cv.width, r ? r.h : cv.height); };
@@ -88,7 +90,7 @@
   // ------------------------------------------------------------------ water: swell + music + a small wave simulation
   const HN = 384, hf = new Float32Array(HN), hb = new Float32Array(HN), sim = new Float32Array(HN), vel = new Float32Array(HN), nv = new Float32Array(HN), htex = new Float32Array(HN * 4); let flow = 0;
   const bandAt = d => { const f = clamp(d, 0, 1) * 15.99, i = f | 0; return lerp(A.band[i], A.band[Math.min(16, i + 1)], smooth(0, 1, f - i)); };
-  const push = (x, amount, width) => { const c = x / W * HN; for (let i = Math.max(0, c - width * 3 | 0); i < Math.min(HN, c + width * 3); i++) vel[i] += amount * Math.exp(-(((i - c) / width) ** 2)); };
+  const push = (x, amount, width, jolt = 0) => { const c = x / W * HN; for (let i = Math.max(0, c - width * 3 | 0); i < Math.min(HN, c + width * 3); i++) { const g = amount * Math.exp(-(((i - c) / width) ** 2)); vel[i] += g; sim[i] += g * jolt; } }; // jolt: move the surface right now, not just its speed
   const heightAt = x => { const u = clamp(x / W, 0, 1) * (HN - 1), i = Math.min(HN - 2, u | 0); return lerp(hf[i], hf[i + 1], u - i); };
   function water(dt) {
     const steps = 6, h = Math.min(dt, .033) / steps, dx = W / HN, c2 = (430 / dx) ** 2;
@@ -108,7 +110,7 @@
   const pop = b => { b.pop = 1; rings.push({ x: b.x, y: b.y, r: b.r, t: 0 }); for (let i = 0; i < 9; i++) if (drops.length < 170) { const a = rand(Math.PI * 2); drops.push({ x: b.x + Math.cos(a) * b.r * .8, y: b.y + Math.sin(a) * b.r * .8, vx: Math.cos(a) * rand(40, 150), vy: Math.sin(a) * rand(40, 150) - 40, r: rand(1.4, 3.8), l: 1 }); } };
 
   A.onKick = k => {
-    push(orb.x, -430 * k * opt.waves, 12); push(orb.x - 190, 270 * k * opt.waves, 10); push(orb.x + 190, 270 * k * opt.waves, 10); orb.vy += 60 * k; orb.va += rand(-.5, .5) * k;
+    push(orb.x, -430 * k * opt.waves, 12, .03); push(orb.x - 190, 270 * k * opt.waves, 10, .03); push(orb.x + 190, 270 * k * opt.waves, 10, .03); orb.vy += 60 * k; orb.va += rand(-.5, .5) * k;
     splash(orb.x, Math.round(4 + k * 9), .55 + k * .5); const x = rand(W); push(x, 240 * k * opt.waves, 6); splash(x, Math.round(1 + k * 3), .5);
     if (Math.random() < .8 * opt.bubbles) blow(rand(W), 1000, rand(16, 46)); for (const f of fish) if (Math.random() < .35) f.dash = 1; for (const g of gulls) if (Math.random() < .3) g.burst = 1;
   };
@@ -125,7 +127,7 @@
   // ------------------------------------------------------------------ simulation step
   function step(dt) {
     setTime(dt); const px = opt.parallax ? 1 : 0; mouse.sx += (mouse.x * px - mouse.sx) * ease(2.5, dt); mouse.sy += (mouse.y * px - mouse.sy) * ease(2.5, dt);
-    for (const t of TOWERS) { const goal = clamp(.05 + A.band[t.b] * .98 * opt.city, 0, 1.08); t.v += ((goal - t.y) * 120 - t.v * 15) * dt; t.y += t.v * dt; }
+    for (const t of TOWERS) { const goal = clamp(.05 + A.band[t.b] * .98 * opt.city, 0, 1.08); const up = goal > t.y, n = Math.ceil(dt / .007), h = dt / n; for (let i = 0; i < n; i++) { t.v += ((goal - t.y) * (up ? 1500 : 170) - t.v * (up ? 62 : 21)) * h; t.y += t.v * h; } } // punch up, settle softly
     water(dt);
     // the orb floats: buoyancy, plus a tilt that follows the slope of the wave
     const wl = (heightAt(orb.x - 70) + heightAt(orb.x + 70) + heightAt(orb.x)) / 3 - orb.r * .50, slope = (heightAt(orb.x + 90) - heightAt(orb.x - 90)) / 180;
@@ -178,6 +180,7 @@
     if (plane.on) sprite('plane', X(plane.x), plane.y, 116, 47, .02);
     for (const b of balloons) { const r = R[b.k]; sprite(b.k, X(b.x) - mx * 9, b.y - my * 5 + Math.sin(T * .5 + b.ph) * 9 - A.mid * 7, r[2] * b.s, r[3] * b.s, Math.sin(T * .43 + b.ph) * .05, 0, .5, .5, [1.05, 1.05, 1.05, 1]); if (tod.night > .3) sprite(null, X(b.x) - mx * 9, b.y + r[3] * b.s * .18, 90, 90, 0, 7, .5, .5, [1, .6, .2, tod.night * (.18 + A.mid * .5)]); }
     flush();
+    const eq = opt.lineOp * [0, smooth(.55, .95, tod.night), smooth(.55, .95, tod.night + tod.dusk), 1][opt.lines]; if (eq > 0) { use('lines'); gl.uniform1fv(cur.u.uL, A.line); f1('uOn', eq * (.42 + .58 * A.playing) * lerp(1, .62, smooth(.4, 1, opt.bloom))); f3('uTint', track.tint); quad(0, 190 - my * 4, W, 490); }
     use('globe'); tx('uEarth', TX.earth, 1); const gr = 218 * (1 + A.bass * .022 + A.kick * .012), gx = X(228) - mx * 7, gy = 652 - my * 4; f3('uC', [gx, gy, gr]); f1('uRot', T * .055 + orb.rot * .35); quad(gx - gr * 1.6, gy - gr * 1.6, gr * 3.2, gr * 3.2);
 
     // skyline: each tower rises out of the trees with its own slice of the sound
@@ -228,10 +231,27 @@
     if (fl > .02) for (const [k, s, c, a] of [[.42, 54, [.6, .95, 1], .10], [.66, 26, [.8, 1, .7], .13], [.95, 120, [.55, .85, 1], .05], [1.25, 40, [1, .8, .9], .10], [1.52, 78, [.6, 1, .9], .06]]) sprite(null, lerp(sun.x, cx, k), lerp(sun.y, cy, k), s * 2, s * 2, .3, 12, .5, .5, [...c, a * fl]);
     flush();
 
-    // bloom and finish
-    gl.disable(gl.BLEND); into(rt.g1); use('bright'); tx('uTex', rt.a.t, 0); f1('uThr', lerp(.90, .60, tod.night)); quad(0, 0, W, 1080);
-    for (let i = 0; i < 2; i++) { into(rt.g2); use('blur'); tx('uTex', rt.g1.t, 0); f2('uDir', (1 + i * 1.6) / rt.g1.w, 0); quad(0, 0, W, 1080); into(rt.g1); use('blur'); tx('uTex', rt.g2.t, 0); f2('uDir', 0, (1 + i * 1.6) / rt.g1.h); quad(0, 0, W, 1080); }
-    into(null); use('final'); tx('uTex', rt.a.t, 0); tx('uBloom', rt.g1.t, 1); f1('uAmt', lerp(.34, .80, tod.night) + A.kick * .10); quad(0, 0, W, 1080);
+    light();
+  }
+
+  // ------------------------------------------------------------------ bloom, light shafts and the final grade
+  function light() {
+    const n = tod.night, b = opt.bloom, pulse = .92 + A.kick * .24 + A.bass * .12, full = (r, name) => { into(r); use(name); }; gl.disable(gl.BLEND); const M = rt.m;
+    if (b > 0 || opt.rays > 0) {
+      full(M[0], 'bright'); tx('uTex', rt.a.t, 0); f3('uKnee', [lerp(lerp(.90, .62, n), lerp(.66, .42, n), smooth(.25, 1, b)), lerp(.22, .40, b), 1.5 * b * b]); quad(0, 0, W, 1080);
+      for (let i = 1; i < M.length; i++) { full(M[i], 'down'); tx('uTex', M[i - 1].t, 0); f2('uPx', 1 / M[i - 1].w, 1 / M[i - 1].h); quad(0, 0, W, 1080); }
+    }
+    if (opt.rays > 0) {
+      full(rt.r1, 'rays'); tx('uTex', M[1].t, 0); f3('uRay', [.86, 1, lerp(420, 200, n)]); quad(0, 0, W, 1080);
+      full(rt.r2, 'rays'); tx('uTex', rt.r1.t, 0); f3('uRay', [.075, 0, 0]); quad(0, 0, W, 1080);
+    }
+    let sum = 1; const spread = lerp(.62, 1.02, b);
+    if (b > 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = M.length - 1, k = 1; i > 0; i--) { full(M[i - 1], 'up'); tx('uTex', M[i].t, 0); f2('uPx', 1 / M[i].w, 1 / M[i].h); f1('uMul', spread); quad(0, 0, W, 1080); k *= spread; sum += k; } gl.disable(gl.BLEND); }
+    const focus = smooth(.18, 1, b);
+    if (focus > 0) { full(rt.g1, 'copy'); tx('uTex', rt.a.t, 0); quad(0, 0, W, 1080); for (let i = 0; i < 2; i++) { full(rt.g2, 'blur'); tx('uTex', rt.g1.t, 0); f2('uDir', (.7 + i) / rt.g1.w, 0); quad(0, 0, W, 1080); full(rt.g1, 'blur'); tx('uTex', rt.g2.t, 0); f2('uDir', 0, (.7 + i) / rt.g1.h); quad(0, 0, W, 1080); } }
+    into(null); use('final'); tx('uTex', rt.a.t, 0); tx('uBloom', M[0].t, 1); tx('uSoft', rt.g1.t, 2); tx('uShaft', rt.r2.t, 3);
+    f4('uFx', b > 0 ? (.10 + 1.15 * Math.pow(b, 1.1) + 1.15 * smooth(.5, 1, b)) * lerp(1, 1.1, n) * lerp(1, lerp(lerp(.46, .98, tod.dusk), .88, n), smooth(.3, 1, b)) * pulse * 1.15 / sum * lerp(1.9, 1, b) : 0, focus, smooth(.25, 1, b) * (1 - n * .88 - tod.dusk * .38), (.04 + .40 * b) * (1 - n * .65));
+    const s = opt.rays * lerp(1.0, .9, n) * (.72 + A.bass * .5 + A.kick * .4); const gold = smooth(.25, 1, b); f3('uShaftTint', [s * lerp(1 + gold * .15, .55, n), s * lerp(lerp(.97 - gold * .09, .74, tod.dusk), .80, n), s * lerp(lerp(.86 - gold * .48, .44 - gold * .16, tod.dusk), 1.15, n)]); quad(0, 0, W, 1080);
   }
   const NOBANDS = new Float32Array(17);
 
@@ -264,8 +284,9 @@
   window.livelyCurrentTrack = d => { let t = null; try { t = JSON.parse(d); } catch { } setTrack(t); };
   let paused = false; window.livelyWallpaperPlaybackChanged = d => { try { paused = !!JSON.parse(d).IsPaused; } catch { } };
   window.livelyPropertyListener = (n, v) => {
+    if (typeof v !== 'boolean' && !Number.isFinite(+v)) return; // never let a broken value into the shaders
     if (n === 'timeOfDay') opt.time = clamp(+v | 0, 0, 3); else if (n === 'sensitivity') A.sensitivity = +v / 100; else if (n === 'city') opt.city = +v / 100; else if (n === 'waves') opt.waves = +v / 100; else if (n === 'bubbles') opt.bubbles = +v / 100;
-    else if (n === 'creatures') opt.creatures = !!v; else if (n === 'songCard') { opt.card = !!v; card.classList.toggle('on', opt.card && song); } else if (n === 'halo') opt.halo = !!v; else if (n === 'parallax') opt.parallax = !!v;
+    else if (n === 'creatures') opt.creatures = !!v; else if (n === 'songCard') { opt.card = !!v; card.classList.toggle('on', opt.card && song); } else if (n === 'halo') opt.halo = !!v; else if (n === 'bloom') opt.bloom = clamp(+v / 100, 0, 1); else if (n === 'rays') opt.rays = clamp(+v / 100, 0, 1); else if (n === 'linesWhen') opt.lines = clamp(+v | 0, 0, 3); else if (n === 'linesOpacity') opt.lineOp = clamp(+v / 100, 0, 1); else if (n === 'predict') A.predict = !!v; else if (n === 'parallax') opt.parallax = !!v;
     else if (n === 'quality') { opt.scale = [.5, .75, 1][clamp(+v | 0, 0, 2)]; if (ready) resize(); } else if (n === 'fps') opt.fps = [30, 60, 0][clamp(+v | 0, 0, 2)];
   };
   addEventListener('mousemove', e => { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; const nx = e.clientX / U, ny = e.clientY / U; if (mouse.over && ny > hf[HN / 2 | 0] - 70 && ny < 1000) push(clamp(nx, 0, W), clamp((nx - mouse.px) * 1.6, -70, 70), 5); mouse.px = nx; mouse.py = ny; mouse.over = true; });
